@@ -45,6 +45,20 @@ const musicPickerLabel = document.getElementById('musicPickerLabel');
 const songList = document.getElementById('songList');
 const musicStatus = document.getElementById('musicStatus');
 const cameraHelp = document.getElementById('cameraHelp');
+const sourceGroup = document.querySelector('.source-group');
+const sourceCameraBtn = document.getElementById('sourceCameraBtn');
+const sourceUploadBtn = document.getElementById('sourceUploadBtn');
+const photoUploadInput = document.getElementById('photoUploadInput');
+const shareBtn = document.getElementById('shareBtn');
+const adjustContainer = document.getElementById('adjustContainer');
+const adjustTitle = document.getElementById('adjustTitle');
+const adjustCanvas = document.getElementById('adjustCanvas');
+const adjustZoom = document.getElementById('adjustZoom');
+const adjustZoomInBtn = document.getElementById('adjustZoomInBtn');
+const adjustZoomOutBtn = document.getElementById('adjustZoomOutBtn');
+const adjustResetBtn = document.getElementById('adjustResetBtn');
+const adjustCancelBtn = document.getElementById('adjustCancelBtn');
+const adjustDoneBtn = document.getElementById('adjustDoneBtn');
 const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 const isStaticMode = document.body.dataset.mode === 'static' && !isLocalHost;
 const songs = [
@@ -66,6 +80,10 @@ let isCapturing = false;
 let musicIsOff = true;
 let musicAutoplayPending = true;
 let retakeIndex = null;
+let photoSource = 'camera';
+let uploadReplaceIndex = null;
+const allowedPhotoTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const maxPhotoBytes = 10 * 1024 * 1024;
 
 function updateSongButtons() {
     songList.querySelectorAll('.song-option[data-song-index]').forEach(button => {
@@ -187,11 +205,14 @@ async function loadFolderFrames(mode) {
     const response = await fetch(isStaticMode ? manifestUrl : `/frame-library/${mode}`);
     const data = await response.json();
     const result = isStaticMode ? { frames: data[mode] || [] } : data;
+    const oldFilters = document.getElementById('frameFilters'); if (oldFilters) { oldFilters.remove(); }
+    const categories = [...new Set(result.frames.map(item => item.category).filter(Boolean))];
+    if (categories.length > 1) { const filters = document.createElement('div'); filters.id = 'frameFilters'; filters.className = 'frame-filters'; filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', 'Frame categories'); ['ALL', ...categories].forEach(name => { const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'pixel-btn frame-filter-btn'; chip.innerText = name.toUpperCase(); chip.setAttribute('aria-pressed', String(name === 'ALL')); chip.addEventListener('click', () => { filters.querySelectorAll('.frame-filter-btn').forEach(other => other.setAttribute('aria-pressed', String(other === chip))); folderFrames.querySelectorAll('.folder-frame-option').forEach(option => option.classList.toggle('hidden', name !== 'ALL' && option.dataset.category !== name)); }); filters.appendChild(chip); }); folderFrames.before(filters); }
     result.frames.forEach(frame => {
         const button = document.createElement('button');
         button.className = 'pixel-btn folder-frame-option';
         button.type = 'button';
-        button.innerText = frame.name.replace(/\.[^.]+$/, '');
+        button.dataset.category = frame.category || ''; const thumb = document.createElement('img'); thumb.src = frame.url; thumb.alt = ''; thumb.loading = 'lazy'; thumb.className = 'frame-thumb'; const caption = document.createElement('span'); caption.innerText = frame.name.replace(/\.[^.]+$/, ''); button.append(thumb, caption);
         button.addEventListener('click', async () => {
             try {
                 await renderTemplate(frame.url);
@@ -371,9 +392,25 @@ async function showReview(mode) {
             if (isCapturing) {
                 return;
             }
+            if (isStaticMode && photoSource === 'upload') {
+                openUploadPicker(index);
+                return;
+            }
             prepareSingleRetake(index);
         });
         card.append(label, image, retakeButton);
+        if (isStaticMode) {
+            const adjustButton = document.createElement('button');
+            adjustButton.className = 'pixel-btn adjust-one-btn';
+            adjustButton.type = 'button';
+            adjustButton.innerText = 'ADJUST THIS PHOTO';
+            adjustButton.addEventListener('click', () => {
+                if (!isCapturing) {
+                    openAdjust(index);
+                }
+            });
+            card.appendChild(adjustButton);
+        }
         reviewGrid.appendChild(card);
     });
     controls.classList.add('hidden');
@@ -530,6 +567,258 @@ async function generateStaticCollage(mode) {
     return collageCanvas.toDataURL('image/jpeg', 0.92);
 }
 
+function setPhotoSource(source) {
+    photoSource = source;
+    sourceCameraBtn.setAttribute('aria-pressed', String(source === 'camera'));
+    sourceUploadBtn.setAttribute('aria-pressed', String(source === 'upload'));
+}
+
+function openUploadPicker(replaceIndex) {
+    uploadReplaceIndex = replaceIndex;
+    photoUploadInput.multiple = replaceIndex === null;
+    photoUploadInput.value = '';
+    photoUploadInput.click();
+}
+
+function photoFileToFrame(file) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = captureCanvas.width;
+            canvas.height = captureCanvas.height;
+            const targetRatio = canvas.width / canvas.height;
+            const sourceRatio = image.naturalWidth / image.naturalHeight;
+            let cropWidth = image.naturalWidth;
+            let cropHeight = image.naturalHeight;
+            let cropX = 0;
+            let cropY = 0;
+            if (sourceRatio > targetRatio) {
+                cropWidth = image.naturalHeight * targetRatio;
+                cropX = (image.naturalWidth - cropWidth) / 2;
+            } else if (sourceRatio < targetRatio) {
+                cropHeight = image.naturalWidth / targetRatio;
+                cropY = (image.naturalHeight - cropHeight) / 2;
+            }
+            canvas.getContext('2d').drawImage(image, cropX, cropY, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL('image/jpeg', 0.9));
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error(`The photo ${file.name} could not be read.`));
+        };
+        image.src = url;
+    });
+}
+
+if (!isStaticMode) {
+    sourceGroup.classList.add('hidden');
+}
+
+sourceCameraBtn.addEventListener('click', () => {
+    setPhotoSource('camera');
+    statusText.innerText = 'CAMERA MODE. PRESS START PHOTO.';
+});
+
+sourceUploadBtn.addEventListener('click', () => {
+    setPhotoSource('upload');
+    statusText.innerText = `CHOOSE ${parseInt(modeSelect.value)} PHOTOS FROM YOUR DEVICE.`;
+    openUploadPicker(null);
+});
+
+photoUploadInput.addEventListener('change', async () => {
+    const files = Array.from(photoUploadInput.files);
+    const replaceIndex = uploadReplaceIndex;
+    uploadReplaceIndex = null;
+    if (!files.length || isCapturing) {
+        return;
+    }
+    const mode = parseInt(modeSelect.value);
+    isCapturing = true;
+    try {
+        const expected = replaceIndex === null ? mode : 1;
+        if (files.length !== expected) {
+            throw new Error(`Choose exactly ${expected} photo(s).`);
+        }
+        files.forEach(file => {
+            if (!allowedPhotoTypes.includes(file.type)) {
+                throw new Error(`${file.name} is not a JPG, PNG, or WEBP photo.`);
+            }
+            if (file.size > maxPhotoBytes) {
+                throw new Error(`${file.name} is larger than 10 MB.`);
+            }
+        });
+        const frames = await Promise.all(files.map(photoFileToFrame));
+        if (replaceIndex === null) {
+            capturedFrames = frames;
+        } else {
+            capturedFrames[replaceIndex] = frames[0];
+        }
+        await showReview(mode);
+    } catch (error) {
+        statusText.innerText = `ERROR: ${error.message}`;
+    } finally {
+        isCapturing = false;
+    }
+});
+
+const adjustOriginals = new Map();
+const adjustState = { index: null, image: null, zoom: 1, cx: 0, cy: 0, dragging: false, lastX: 0, lastY: 0 };
+
+function clampAdjust() {
+    const image = adjustState.image;
+    const halfW = image.naturalWidth / adjustState.zoom / 2;
+    const halfH = image.naturalHeight / adjustState.zoom / 2;
+    adjustState.cx = Math.min(image.naturalWidth - halfW, Math.max(halfW, adjustState.cx));
+    adjustState.cy = Math.min(image.naturalHeight - halfH, Math.max(halfH, adjustState.cy));
+}
+
+function drawAdjust() {
+    if (!adjustState.image) {
+        return;
+    }
+    clampAdjust();
+    const image = adjustState.image;
+    const srcW = image.naturalWidth / adjustState.zoom;
+    const srcH = image.naturalHeight / adjustState.zoom;
+    const context = adjustCanvas.getContext('2d');
+    context.clearRect(0, 0, adjustCanvas.width, adjustCanvas.height);
+    context.drawImage(image, adjustState.cx - srcW / 2, adjustState.cy - srcH / 2, srcW, srcH, 0, 0, adjustCanvas.width, adjustCanvas.height);
+}
+
+function resetAdjustView() {
+    adjustState.zoom = 1;
+    adjustState.cx = adjustState.image.naturalWidth / 2;
+    adjustState.cy = adjustState.image.naturalHeight / 2;
+    adjustZoom.value = '100';
+    drawAdjust();
+}
+
+function setAdjustZoom(percent) {
+    const value = Math.min(300, Math.max(100, percent));
+    adjustState.zoom = value / 100;
+    adjustZoom.value = String(value);
+    drawAdjust();
+}
+
+async function openAdjust(index) {
+    try {
+        const current = capturedFrames[index];
+        const source = adjustOriginals.get(current) || current;
+        adjustState.image = await loadImage(source);
+        adjustState.index = index;
+        adjustState.source = source;
+        adjustTitle.innerText = `ADJUST PHOTO #${String(index + 1).padStart(2, '0')}`;
+        reviewContainer.classList.add('hidden');
+        adjustContainer.classList.remove('hidden');
+        resetAdjustView();
+        adjustCanvas.focus();
+        statusText.innerText = 'DRAG THE PHOTO OR USE ARROW KEYS. THEN PRESS DONE.';
+    } catch (error) {
+        statusText.innerText = `ERROR: ${error.message}`;
+    }
+}
+
+function closeAdjust() {
+    adjustContainer.classList.add('hidden');
+    adjustState.image = null;
+    adjustState.index = null;
+}
+
+adjustCanvas.tabIndex = 0;
+adjustCanvas.addEventListener('pointerdown', event => {
+    adjustState.dragging = true;
+    adjustState.lastX = event.clientX;
+    adjustState.lastY = event.clientY;
+    adjustCanvas.setPointerCapture(event.pointerId);
+});
+adjustCanvas.addEventListener('pointermove', event => {
+    if (!adjustState.dragging || !adjustState.image) {
+        return;
+    }
+    const rect = adjustCanvas.getBoundingClientRect();
+    const factor = (adjustState.image.naturalWidth / adjustState.zoom) / rect.width;
+    adjustState.cx -= (event.clientX - adjustState.lastX) * factor;
+    adjustState.cy -= (event.clientY - adjustState.lastY) * factor;
+    adjustState.lastX = event.clientX;
+    adjustState.lastY = event.clientY;
+    drawAdjust();
+});
+adjustCanvas.addEventListener('pointerup', () => { adjustState.dragging = false; });
+adjustCanvas.addEventListener('pointercancel', () => { adjustState.dragging = false; });
+adjustCanvas.addEventListener('keydown', event => {
+    const step = 12 / adjustState.zoom;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (!moves[event.key] || !adjustState.image) {
+        return;
+    }
+    event.preventDefault();
+    adjustState.cx += moves[event.key][0];
+    adjustState.cy += moves[event.key][1];
+    drawAdjust();
+});
+adjustZoom.addEventListener('input', () => setAdjustZoom(Number(adjustZoom.value)));
+adjustZoomInBtn.addEventListener('click', () => setAdjustZoom(Number(adjustZoom.value) + 20));
+adjustZoomOutBtn.addEventListener('click', () => setAdjustZoom(Number(adjustZoom.value) - 20));
+adjustResetBtn.addEventListener('click', () => { if (adjustState.image) { resetAdjustView(); } });
+adjustCancelBtn.addEventListener('click', () => {
+    closeAdjust();
+    reviewContainer.classList.remove('hidden');
+    statusText.innerText = 'ADJUST CANCELED.';
+});
+adjustDoneBtn.addEventListener('click', async () => {
+    if (adjustState.image === null) {
+        return;
+    }
+    const index = adjustState.index;
+    const source = adjustState.source;
+    const adjusted = adjustCanvas.toDataURL('image/jpeg', 0.92);
+    adjustOriginals.set(adjusted, source);
+    capturedFrames[index] = adjusted;
+    closeAdjust();
+    try {
+        await showReview(parseInt(modeSelect.value));
+        statusText.innerText = `PHOTO #${String(index + 1).padStart(2, '0')} ADJUSTED!`;
+    } catch (error) {
+        statusText.innerText = `ERROR: ${error.message}`;
+    }
+});
+
+function canShareFiles() {
+    try {
+        const probe = new File([''], 'photo.jpg', { type: 'image/jpeg' });
+        return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] });
+    } catch (error) {
+        return false;
+    }
+}
+
+if (canShareFiles()) {
+    shareBtn.classList.remove('hidden');
+}
+
+shareBtn.addEventListener('click', async () => {
+    shareBtn.disabled = true;
+    try {
+        const response = await fetch(resultImage.src);
+        const blob = await response.blob();
+        const file = new File([blob], 'pixel-photobooth.jpg', { type: blob.type || 'image/jpeg' });
+        if (!navigator.canShare({ files: [file] })) {
+            throw new Error('This device cannot share the photo. Use DOWNLOAD instead.');
+        }
+        await navigator.share({ files: [file], title: 'PIXEL CAPTURE' });
+        statusText.innerText = 'PHOTO SHARED!';
+    } catch (error) {
+        if (error.name !== 'AbortError') {
+            statusText.innerText = `ERROR: ${error.message}`;
+        }
+    } finally {
+        shareBtn.disabled = false;
+    }
+});
+
 function showPanel(panelName) {
     infoPanels.forEach(panel => {
         panel.classList.toggle('hidden', panel.dataset.panelContent !== panelName);
@@ -543,9 +832,29 @@ function showPanel(panelName) {
     boothApp.classList.add('hidden');
 }
 
+function exitBooth() {
+    backToHomeBtn.classList.add('hidden');
+    stopCamera();
+    retakeIndex = null;
+    startBtn.innerText = 'START PHOTO';
+    resultContainer.classList.add('hidden');
+    reviewContainer.classList.add('hidden');
+    boothApp.classList.remove('review-active');
+    controls.classList.remove('hidden');
+    boothMonitor.classList.remove('hidden');
+    boothApp.classList.add('hidden');
+    statusText.innerText = 'TAKE YOUR MOMENT! 0__0';
+}
+
 navLinks.forEach(link => {
     link.addEventListener('click', event => {
         event.preventDefault();
+        if (isCapturing) {
+            return;
+        }
+        if (!boothApp.classList.contains('hidden')) {
+            exitBooth();
+        }
         showPanel(link.dataset.panel);
         window.history.replaceState(null, '', `#${link.dataset.panel}`);
     });
@@ -558,7 +867,6 @@ navToggle.addEventListener('click', () => {
 
 enterBoothBtn.addEventListener('click', async () => {
     infoPanels.forEach(panel => panel.classList.add('hidden'));
-    siteNav.classList.add('hidden');
     siteNav.classList.remove('mobile-open');
     navToggle.setAttribute('aria-expanded', 'false');
     boothApp.classList.remove('hidden');
@@ -577,20 +885,9 @@ backToHomeBtn.addEventListener('click', () => {
     if (isCapturing) {
         return;
     }
-    backToHomeBtn.classList.add('hidden');
-    stopCamera();
-    retakeIndex = null;
-    startBtn.innerText = 'START PHOTO';
-    resultContainer.classList.add('hidden');
-    reviewContainer.classList.add('hidden');
-    boothApp.classList.remove('review-active');
-    controls.classList.remove('hidden');
-    boothMonitor.classList.remove('hidden');
-    boothApp.classList.add('hidden');
-    siteNav.classList.remove('hidden');
+    exitBooth();
     showPanel('home');
     window.history.replaceState(null, '', '#home');
-    statusText.innerText = 'TAKE YOUR MOMENT! 0__0';
 });
 
 const initialPanel = window.location.hash.slice(1);
@@ -601,6 +898,10 @@ if (['faq', 'privacy', 'contact'].includes(initialPanel)) {
 startBtn.addEventListener('click', async () => {
     const mode = parseInt(modeSelect.value);
     const timer = parseInt(timerSelect.value);
+    if (isStaticMode && photoSource === 'upload') {
+        openUploadPicker(null);
+        return;
+    }
     const selectedRetakeIndex = retakeIndex;
     isCapturing = true;
     backToHomeBtn.classList.add('hidden');
@@ -669,6 +970,7 @@ retakeBtn.addEventListener('click', async () => {
         await fetch('/reset', { method: 'POST' });
     }
     resultImage.removeAttribute('src');
+    adjustOriginals.clear();
     collageImageUrl = '';
     if (customFrameUrl) {
         URL.revokeObjectURL(customFrameUrl);

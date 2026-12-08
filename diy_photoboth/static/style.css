@@ -1064,3 +1064,28 @@ body[data-mode="static"] #videoFeed {
         justify-content: center;
     }
 }
+/* Photo source: camera or upload */
+.source-group { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.source-btn { min-height: 44px; margin: 0; font-size: clamp(9px, 1vw, 12px); }
+.source-btn[aria-pressed=true] { background: #ffcc00; color: #000; }
+.source-btn:focus-visible { outline: 3px solid #ffcc00; outline-offset: 2px; }
+@media (max-width: 700px) { .source-group { width: 100%; } .source-btn { flex: 1 1 140px; } }
+
+/* Adjust photo */
+#adjustContainer { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 0 12px; }
+.adjust-canvas { width: min(78vw, 640px); max-width: 100%; aspect-ratio: 4 / 3; background: #000; border: 4px solid #000; box-shadow: 6px 6px 0 #000; touch-action: none; cursor: grab; }
+.adjust-canvas:focus-visible { outline: 3px solid #ffcc00; outline-offset: 2px; }
+.adjust-controls { display: flex; align-items: center; gap: 12px; width: min(78vw, 640px); max-width: 100%; }
+.adjust-zoom { flex: 1; min-height: 44px; }
+.adjust-step-btn { min-width: 44px; min-height: 44px; margin: 0; }
+.adjust-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.adjust-one-btn { min-height: 44px; }
+@media (max-width: 700px) { .adjust-canvas, .adjust-controls { width: 100%; } .adjust-actions { flex-direction: column; width: 100%; } }
+
+/* Frame thumbnails and categories */
+.folder-frame-option { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; }
+.frame-thumb { width: 100%; max-width: 96px; aspect-ratio: 4 / 3; object-fit: contain; background: #000; border: 2px solid #000; image-rendering: pixelated; }
+.frame-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.frame-filter-btn { min-height: 44px; margin: 0; font-size: clamp(8px, 1vw, 10px); }
+.frame-filter-btn[aria-pressed=true] { background: #ffcc00; color: #000; }
+.frame-filter-btn:focus-visible { outline: 3px solid #ffcc00; outline-offset: 2px; }

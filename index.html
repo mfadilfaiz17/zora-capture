@@ -75,6 +75,8 @@
             <div class="info-copy">
                 <h2>HOW DOES IT WORK?</h2>
                 <p>Choose the number of photos, press START PHOTO, and follow the countdown to create your pixel collage.</p>
+                <h2>CAN I USE MY OWN PHOTOS?</h2>
+                <p>Yes. Press UPLOAD PHOTO and choose exactly 4 or 6 JPG, PNG, or WEBP photos (max 10 MB each), matching your selected mode. In review, use ADJUST THIS PHOTO to move and zoom each photo.</p>
                 <h2>WHY DOES THE CAMERA NOT OPEN?</h2>
                 <p>Allow camera access in your browser and open the website through localhost or an HTTPS connection.</p>
             </div>
@@ -85,6 +87,7 @@
             <h1 class="panel-title">PRIVACY POLICY</h1>
             <div class="info-copy">
                 <p>PIXEL CAPTURE processes photos directly on your device. Photos are not sent to a server when using browser camera mode.</p>
+                <p>Photos taken with the camera or uploaded from your device are also processed in your browser and are not sent to a server. SHARE uses your device's own share menu and only runs when you press it.</p>
                 <p>You have full control over your photos and can remove them by closing this page.</p>
             </div>
         </section>
@@ -136,7 +139,7 @@
                     </div>
                 </div>
             </div>
-            <button id="startBtn" class="pixel-btn" type="button">START PHOTO</button>
+            <div class="control-group source-group" role="group" aria-label="Photo source"><button id="sourceCameraBtn" class="pixel-btn source-btn" type="button" aria-pressed="true">CAMERA</button><button id="sourceUploadBtn" class="pixel-btn source-btn" type="button" aria-pressed="false">UPLOAD PHOTO</button><input id="photoUploadInput" class="mode-select-hidden" type="file" accept="image/jpeg,image/png,image/webp" multiple tabindex="-1" aria-hidden="true"></div><button id="startBtn" class="pixel-btn" type="button">START PHOTO</button>
         </section>
 
         <section class="booth-monitor" aria-label="Camera monitor">
@@ -159,6 +162,7 @@
             </div>
         </section>
 
+        <section id="adjustContainer" class="hidden" aria-label="Adjust photo"><h2 id="adjustTitle">ADJUST PHOTO</h2><p class="review-help">Drag the photo to move it. Use zoom to fit your face in the frame.</p><canvas id="adjustCanvas" class="adjust-canvas" width="640" height="480" aria-label="Photo adjust preview"></canvas><div class="adjust-controls"><button id="adjustZoomOutBtn" class="pixel-btn adjust-step-btn" type="button" aria-label="Zoom out">-</button><input id="adjustZoom" class="adjust-zoom" type="range" min="100" max="300" value="100" aria-label="Zoom"><button id="adjustZoomInBtn" class="pixel-btn adjust-step-btn" type="button" aria-label="Zoom in">+</button></div><div class="adjust-actions"><button id="adjustResetBtn" class="pixel-btn" type="button">RESET</button><button id="adjustCancelBtn" class="pixel-btn" type="button">CANCEL</button><button id="adjustDoneBtn" class="pixel-btn continue-btn" type="button">DONE</button></div></section>
         <section id="resultContainer" class="hidden" aria-live="polite">
             <h2>PHOTO COLLAGE READY!</h2>
             <div class="result-layout">
@@ -179,6 +183,7 @@
             </div>
             <div>
                 <a id="downloadBtn" class="pixel-btn" href="#" download="pixel-photobooth.jpg">DOWNLOAD</a>
+                <button id="shareBtn" class="pixel-btn hidden" type="button">SHARE</button>
                 <button id="retakeBtn" class="pixel-btn" type="button">RETAKE</button>
             </div>
         </section>

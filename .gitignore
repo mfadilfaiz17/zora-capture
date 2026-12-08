@@ -9,9 +9,25 @@ __pycache__/
 *$py.class
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
+.pytype/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
 
 # Generated photobooth output
 **/static/results/*
+
+# Runtime logs and local Flask files
+*.log
+instance/
+.flaskenv
+
+# Python packaging artifacts
+build/
+dist/
+*.egg-info/
 
 # Local secrets and environment files
 .env
@@ -21,5 +37,10 @@ __pycache__/
 # Local editor and OS files
 .vscode/
 .idea/
+.history/
+.fleet/
 .DS_Store
 Thumbs.db
+Desktop.ini
+*.swp
+*.swo

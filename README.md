@@ -13,6 +13,10 @@ ZORA CAPTURE adalah web photobooth dengan tema web 8-bit. Pengguna dapat memilih
 - Pemilihan frame bawaan dan upload frame custom.
 - Mode kamera browser untuk Netlify/HTTPS.
 - Mode kamera Flask/OpenCV untuk penggunaan lokal.
+- `UPLOAD PHOTO`: pakai foto dari perangkat (JPG/PNG/WEBP, maks 10 MB), hanya di mode browser.
+- `ADJUST`: geser dan zoom tiap foto sebelum collage dibuat, hanya di mode browser.
+- Thumbnail frame dan filter kategori opsional (field `category` di `frames.json`).
+- `SHARE`: bagikan hasil lewat menu bagikan perangkat bila didukung.
 
 ## Teknologi
 
@@ -30,7 +34,7 @@ ZORA CAPTURE adalah web photobooth dengan tema web 8-bit. Pengguna dapat memilih
 ```text
 .
 ├── index.html
-├── DESIGN_SYSTEM.md
+├── DESIGN.md
 ├── ARCHITECTURE.md
 ├── TODO.md
 └── diy_photoboth/
